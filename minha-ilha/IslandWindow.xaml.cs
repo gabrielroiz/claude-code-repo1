@@ -12,32 +12,47 @@ using MinhaIlha.Services;
 
 namespace MinhaIlha;
 
+public sealed record AlertRow(string Name, string Percent, double BarWidth, Brush Color);
+
 public partial class IslandWindow : Window, IDisposable
 {
-    private enum Mode { Idle, Music, Toast, Expanded }
+    private enum Mode { Idle, Music, Muted, Alert, PrintToast, OutputToast, Expanded, AlertExpanded }
 
-    // Tamanhos de cada estado (em pixels independentes de escala)
+    // Tamanhos (em pixels independentes de escala). Os que dependem do texto são medidos na hora.
     private static readonly Size IdleSize = new(96, 34);
     private static readonly Size MusicSize = new(84, 36);
-    private static readonly Size ToastSize = new(196, 44);
-    private static readonly Size ExpandedSize = new(612, 174);
+    private static readonly Size PrintToastSize = new(196, 44);
+    private static readonly Size ExpandedSize = new(612, 232);
+    private static readonly Size AlertExpandedSize = new(612, 214);
+    private const double CompactHeight = 36;
+    private const double AlertTrackWidth = 572 - 170 - 48;
 
     private static readonly Geometry PauseGeometry = Geometry.Parse("M7,5 H11 V19 H7 Z M13,5 H17 V19 H13 Z");
     private static readonly Geometry PlayGeometry = Geometry.Parse("M8,5 V19 L19,12 Z");
-    private static readonly Brush EmptyArt = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E));
+    private static readonly Geometry MicGeometry = Geometry.Parse("M12,2 A3,3 0 0 1 15,5 V11 A3,3 0 0 1 9,11 V5 A3,3 0 0 1 12,2 Z M5,11 A7,7 0 0 0 19,11 M12,18 V21");
+    private static readonly Geometry MicOffGeometry = Geometry.Parse("M9,9 V12 A3,3 0 0 0 14.1,14.1 M15,9.3 V5 A3,3 0 0 0 9.1,4.4 M19,11 A7,7 0 0 1 17.8,14.9 M5,11 A7,7 0 0 0 15.6,17 M12,18 V21 M3,3 L21,21");
+    private static readonly Brush EmptyArt = Frozen(Color.FromRgb(0x2C, 0x2C, 0x2E));
+    private static readonly Brush White = Brushes.White;
+    private static readonly Brush Red = Frozen(Color.FromRgb(0xFF, 0x69, 0x61));
+    private static readonly Brush Orange = Frozen(Color.FromRgb(0xFF, 0xB3, 0x40));
+    private static readonly Brush Gray = Frozen(Color.FromRgb(0x8E, 0x8E, 0x93));
 
     private readonly MediaService _media;
+    private readonly AudioService _audio;
+    private readonly SystemMonitor _monitor = new();
     private readonly ShelfService _shelf = new();
     private readonly DispatcherTimer _openTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly DispatcherTimer _printToastTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly DispatcherTimer _outputToastTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private readonly DispatcherTimer _cleanupTimer = new() { Interval = TimeSpan.FromMinutes(10) };
     private readonly ScaleTransform[] _bars;
     private FullscreenWatcher? _fullscreen;
     private ScreenshotWatcher? _screenshots;
     private IntPtr _hwnd;
     private Mode? _mode;
-    private bool _expanded, _pinned, _toast, _barsRunning, _draggingOut;
+    private Size _size;
+    private bool _expanded, _pinned, _printToast, _outputToast, _barsRunning, _draggingOut;
     private Point _dragStart;
     private ShelfItem? _pressedItem;
 
@@ -46,6 +61,11 @@ public partial class IslandWindow : Window, IDisposable
         InitializeComponent();
         _media = new MediaService(Dispatcher);
         _media.Changed += OnMediaChanged;
+        _audio = new AudioService(Dispatcher);
+        _audio.OutputChanged += OnOutputChanged;
+        _audio.MicChanged += OnMicChanged;
+        _monitor.Updated += OnMonitorUpdated;
+        _monitor.AlertChanged += () => { UpdateAlertTexts(); Render(); };
 
         _bars = new[] { Bar1, Bar2, Bar3, Bar4 }.Select(b =>
         {
@@ -58,6 +78,8 @@ public partial class IslandWindow : Window, IDisposable
         ShelfList.ItemsSource = _shelf.Items;
         _shelf.Items.CollectionChanged += (_, _) => UpdateShelfEmpty();
         UpdateShelfEmpty();
+        OutputName.Text = _audio.OutputName;
+        OnMicChanged();
 
         Island.SizeChanged += (_, _) => UpdateShape();
         Island.MouseEnter += (_, _) => { if (!_expanded) _openTimer.Start(); };
@@ -70,17 +92,30 @@ public partial class IslandWindow : Window, IDisposable
 
         _openTimer.Tick += (_, _) => { _openTimer.Stop(); _expanded = true; Render(); };
         _progressTimer.Tick += (_, _) => UpdateProgress();
-        _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); _toast = false; Render(); };
+        _printToastTimer.Tick += (_, _) => { _printToastTimer.Stop(); _printToast = false; Render(); };
+        _outputToastTimer.Tick += (_, _) => { _outputToastTimer.Stop(); _outputToast = false; Render(); };
         _cleanupTimer.Tick += (_, _) => _shelf.CleanUp();
         _cleanupTimer.Start();
 
         PlayButton.Click += async (_, _) => await _media.PlayPauseAsync();
         NextButton.Click += async (_, _) => await _media.NextAsync();
         PrevButton.Click += async (_, _) => await _media.PreviousAsync();
+        OutputChip.Click += (_, _) => ToggleDeviceList();
+        MicChip.Click += (_, _) => _audio.ToggleMic();
+        MicBubble.Click += (_, _) => _audio.ToggleMic();
+        TaskManagerButton.Click += (_, _) => OpenTaskManager();
+        SilenceButton.Click += (_, _) => { _monitor.Silence(TimeSpan.FromMinutes(30)); Render(); };
 
         SourceInitialized += OnSourceInitialized;
         DpiChanged += (_, _) => PlaceAtTop();
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+    }
+
+    private static Brush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -184,6 +219,76 @@ public partial class IslandWindow : Window, IDisposable
         UpdateProgress();
     }
 
+    // ---------- Saída de áudio e microfone ----------
+
+    private void OnOutputChanged()
+    {
+        OutputName.Text = _audio.OutputName;
+        if (DeviceList.Visibility == Visibility.Visible) DeviceItems.ItemsSource = _audio.GetOutputs();
+        OutputToastText.Text = _audio.OutputName;
+        _outputToast = true;
+        _outputToastTimer.Stop();
+        _outputToastTimer.Start();
+        Render();
+    }
+
+    private void ToggleDeviceList()
+    {
+        if (DeviceList.Visibility == Visibility.Visible)
+        {
+            DeviceList.Visibility = Visibility.Collapsed;
+            return;
+        }
+        DeviceItems.ItemsSource = _audio.GetOutputs();
+        DeviceList.Visibility = Visibility.Visible;
+    }
+
+    private void Device_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string id }) _audio.SetOutput(id);
+        DeviceList.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnMicChanged()
+    {
+        var muted = _audio.MicMuted;
+        MicChipIcon.Data = muted ? MicOffGeometry : MicGeometry;
+        MicChipIcon.Stroke = muted ? Red : White;
+        MicChipText.Text = !_audio.HasMicrophone ? "Sem microfone" : muted ? "Microfone mudo" : "Microfone ligado";
+        MicChipText.Foreground = muted ? Red : White;
+        MicChip.IsEnabled = _audio.HasMicrophone;
+        Render();
+    }
+
+    // ---------- Alerta de uso alto ----------
+
+    private void OnMonitorUpdated()
+    {
+        StatsText.Text = $"CPU {_monitor.Cpu:0}% · RAM {_monitor.Ram:0}%";
+        if (_monitor.Alert == AlertKind.None) return;
+        UpdateAlertTexts();
+        Render(); // a largura do alerta minimizado pode mudar com o número
+    }
+
+    private void UpdateAlertTexts()
+    {
+        var cpu = _monitor.Alert == AlertKind.Cpu;
+        var value = cpu ? _monitor.Cpu : _monitor.Ram;
+        var top = _monitor.Top;
+        AlertCompactValue.Text = $"{(cpu ? "CPU" : "RAM")} {value:0}%";
+        AlertCompactName.Text = top.Count > 0 ? $"· {top[0].Name}" : "";
+        AlertTitle.Text = $"Uso alto de {(cpu ? "CPU" : "memória")} · {value:0}%";
+        AlertOther.Text = cpu ? $"RAM {_monitor.Ram:0}%" : $"CPU {_monitor.Cpu:0}%";
+        AlertList.ItemsSource = top.Select((p, i) => new AlertRow(
+            p.Name, $"{p.Percent:0}%", AlertTrackWidth * Math.Clamp(p.Percent / 100, 0, 1), i == 0 ? Orange : Gray)).ToList();
+    }
+
+    private static void OpenTaskManager()
+    {
+        try { Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); }
+        catch (Exception ex) { Log.Error("Abrir Gerenciador de Tarefas", ex); }
+    }
+
     // ---------- Estante ----------
 
     private void UpdateShelfEmpty()
@@ -193,9 +298,9 @@ public partial class IslandWindow : Window, IDisposable
     {
         var count = _shelf.Items.Count;
         ToastDetail.Text = count == 1 ? "Estante · 1 item" : $"Estante · {count} itens";
-        _toast = true;
-        _toastTimer.Stop();
-        _toastTimer.Start();
+        _printToast = true;
+        _printToastTimer.Stop();
+        _printToastTimer.Start();
         Render();
     }
 
@@ -298,34 +403,73 @@ public partial class IslandWindow : Window, IDisposable
 
     // ---------- Desenho e animação ----------
 
-    /// <summary>Decide o estado da ilha e anima até ele.</summary>
+    /// <summary>
+    /// Decide o que a ilha mostra. Prioridade quando minimizada:
+    /// aviso rápido (print / saída de áudio) &gt; alerta de uso alto &gt; música &gt; microfone mudo &gt; parada.
+    /// O microfone mudo vira uma bolinha ao lado quando outra coisa ocupa a pílula.
+    /// </summary>
     private void Render()
     {
         var s = _media.Current;
-        var target = _expanded ? Mode.Expanded
-            : _toast ? Mode.Toast
+        var alert = _monitor.Alert != AlertKind.None;
+        var target = _expanded ? (alert ? Mode.AlertExpanded : Mode.Expanded)
+            : _printToast ? Mode.PrintToast
+            : _outputToast ? Mode.OutputToast
+            : alert ? Mode.Alert
             : s.IsPlaying ? Mode.Music
+            : _audio.MicMuted ? Mode.Muted
             : Mode.Idle;
 
         SetBars(target == Mode.Music && IsVisible);
         if (target == Mode.Expanded && s.IsPlaying) _progressTimer.Start(); else _progressTimer.Stop();
-        if (target == _mode) return;
-        _mode = target;
+        if (target != Mode.Expanded) DeviceList.Visibility = Visibility.Collapsed;
+        SetBubble(_audio.MicMuted && target is Mode.Music or Mode.Alert);
 
         var size = target switch
         {
             Mode.Music => MusicSize,
-            Mode.Toast => ToastSize,
+            Mode.Muted => new Size(Measure(MutedCompact), CompactHeight),
+            Mode.Alert => new Size(Measure(AlertCompact), CompactHeight),
+            Mode.PrintToast => PrintToastSize,
+            Mode.OutputToast => new Size(Measure(OutputToast), 40),
             Mode.Expanded => ExpandedSize,
+            Mode.AlertExpanded => AlertExpandedSize,
             _ => IdleSize,
         };
+        if (target == _mode && Math.Abs(size.Width - _size.Width) < 2 && Math.Abs(size.Height - _size.Height) < 2) return;
+        var modeChanged = target != _mode;
+        _mode = target;
+        _size = size;
 
         Animate(Island, WidthProperty, size.Width, 380, Spring());
         Animate(Island, HeightProperty, size.Height, 380, Spring());
-        Animate(CompactMusic, OpacityProperty, target == Mode.Music ? 1 : 0, 150);
-        Fade(Toast, target == Mode.Toast);
+        if (!modeChanged) return;
+
+        Fade(CompactMusic, target == Mode.Music);
+        Fade(MutedCompact, target == Mode.Muted);
+        Fade(AlertCompact, target == Mode.Alert);
+        Fade(Toast, target == Mode.PrintToast);
+        Fade(OutputToast, target == Mode.OutputToast);
         Fade(Expanded, target == Mode.Expanded);
+        Fade(AlertPanel, target == Mode.AlertExpanded);
         if (target == Mode.Expanded) UpdateProgress();
+    }
+
+    /// <summary>Largura que um conteúdo precisa (texto incluído) para a pílula caber certinho.</summary>
+    private static double Measure(FrameworkElement element)
+    {
+        var visibility = element.Visibility;
+        element.Visibility = Visibility.Visible;
+        element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var width = element.DesiredSize.Width;
+        element.Visibility = visibility;
+        return Math.Ceiling(width);
+    }
+
+    private void SetBubble(bool show)
+    {
+        if (show == (MicBubble.Visibility == Visibility.Visible && MicBubble.Opacity > 0)) return;
+        Fade(MicBubble, show);
     }
 
     private static IEasingFunction Spring() => new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
@@ -349,6 +493,7 @@ public partial class IslandWindow : Window, IDisposable
             Animate(element, OpacityProperty, 1, 200, delay: 150);
             return;
         }
+        if (element.Visibility != Visibility.Visible) return;
         var anim = new DoubleAnimation(0, TimeSpan.FromMilliseconds(100));
         anim.Completed += (_, _) => { if (element.Opacity == 0) element.Visibility = Visibility.Collapsed; };
         element.BeginAnimation(OpacityProperty, anim, HandoffBehavior.SnapshotAndReplace);
@@ -417,9 +562,12 @@ public partial class IslandWindow : Window, IDisposable
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         _openTimer.Stop();
         _progressTimer.Stop();
-        _toastTimer.Stop();
+        _printToastTimer.Stop();
+        _outputToastTimer.Stop();
         _cleanupTimer.Stop();
         _fullscreen?.Dispose();
         _screenshots?.Dispose();
+        _audio.Dispose();
+        _monitor.Dispose();
     }
 }

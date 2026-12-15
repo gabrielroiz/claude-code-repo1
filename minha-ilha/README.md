@@ -3,7 +3,7 @@
 Uma "ilha dinâmica" para o Windows: uma pílula no topo da tela que mostra o que está tocando
 e se abre quando você passa o mouse.
 
-## O que ela faz (etapas 1 e 2)
+## O que ela faz
 
 - Pílula preta no topo da tela quando nada está acontecendo.
 - Música tocando: a pílula mostra barrinhas de som.
@@ -13,6 +13,15 @@ e se abre quando você passa o mouse.
   Clique duas vezes num item para abrir; o "x" tira da estante. A estante guarda só o caminho: nada é copiado.
 - **Print na estante:** tire um print (Win+Shift+S ou PrtScn), aparece "Print salvo" por 4 segundos e o print
   fica na estante. Ele sai da estante quando você arrasta para algum lugar, ou depois de 12 horas.
+- **Saída de áudio:** no painel aberto, clique no chip da saída (ex.: "Fones de ouvido") e escolha outra.
+  Quando a saída muda (pela ilha ou ao conectar um fone), aparece um aviso rápido com o nome dela.
+- **Microfone:** o chip do microfone muta/desmuta o microfone no Windows (vale para todos os programas).
+  Enquanto estiver mudo, a pílula mostra "Mudo" em vermelho, ou uma bolinha vermelha ao lado se estiver
+  mostrando outra coisa. Clicar na bolinha desmuta. Obs.: Discord/Teams/Meet não ficam sabendo do mudo
+  do Windows, então o botão deles continua parecendo "ligado".
+- **Alerta de uso alto:** CPU acima de 90% por 10 segundos, ou memória acima de 95% por 30 segundos,
+  mostra "⚠ CPU 94% · Programa". Passe o mouse para ver os 3 programas que mais pesam, abrir o
+  Gerenciador de Tarefas ou silenciar o alerta por 30 minutos. O uso atual aparece no canto do painel aberto.
 - Some por completo em tela cheia (jogos, filmes, vídeo em tela cheia) e volta ao sair.
 - Ícone perto do relógio (botão direito): **Iniciar com o Windows** e **Sair**.
 
@@ -32,9 +41,3 @@ Não precisa instalar nada: o .exe já leva tudo o que precisa.
 ## Se algo der errado
 
 Os erros ficam anotados em `%LOCALAPPDATA%\MinhaIlha\erros.log`.
-
-## Próximas etapas
-
-3. Trocar a saída de áudio e mutar o microfone
-4. Alerta de uso alto (CPU/RAM)
-5. Ajustes finais
