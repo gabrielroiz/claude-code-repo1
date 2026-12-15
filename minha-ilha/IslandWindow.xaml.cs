@@ -22,16 +22,23 @@ public partial class IslandWindow : Window, IDisposable
     private static readonly Size IdleSize = new(96, 34);
     private static readonly Size MusicSize = new(84, 36);
     private static readonly Size PrintToastSize = new(196, 44);
-    private static readonly Size ExpandedSize = new(612, 232);
-    private static readonly Size AlertExpandedSize = new(612, 214);
+    // Aberta: 480 x 140 (antes 612 x 232). Textos continuam com 11 px ou mais.
+    private static readonly Size ExpandedSize = new(480, 140);
+    private static readonly Size AlertExpandedSize = new(480, 168);
     private const double CompactHeight = 36;
-    private const double AlertTrackWidth = 572 - 170 - 48;
+    private const double AlertTrackWidth = 448 - 140 - 44;
 
     private static readonly Geometry PauseGeometry = Geometry.Parse("M7,5 H11 V19 H7 Z M13,5 H17 V19 H13 Z");
     private static readonly Geometry PlayGeometry = Geometry.Parse("M8,5 V19 L19,12 Z");
     private static readonly Geometry MicGeometry = Geometry.Parse("M12,2 A3,3 0 0 1 15,5 V11 A3,3 0 0 1 9,11 V5 A3,3 0 0 1 12,2 Z M5,11 A7,7 0 0 0 19,11 M12,18 V21");
     private static readonly Geometry MicOffGeometry = Geometry.Parse("M9,9 V12 A3,3 0 0 0 14.1,14.1 M15,9.3 V5 A3,3 0 0 0 9.1,4.4 M19,11 A7,7 0 0 1 17.8,14.9 M5,11 A7,7 0 0 0 15.6,17 M12,18 V21 M3,3 L21,21");
-    private static readonly Brush EmptyArt = Frozen(Color.FromRgb(0x2C, 0x2C, 0x2E));
+    private static readonly Geometry PhonesGeometry = Geometry.Parse("M3,14 V12 A9,9 0 0 1 21,12 V14 M3,14 H6 V20 H4 A1,1 0 0 1 3,19 Z M21,14 H18 V20 H20 A1,1 0 0 0 21,19 Z");
+    private const string SpeakerBase = "M4,9 H8 L13,5 V19 L8,15 H4 Z";
+    private static readonly Geometry SpeakerHigh = Geometry.Parse(SpeakerBase + " M16.5,9.5 A3.5,3.5 0 0 1 16.5,14.5 M19,7 A7,7 0 0 1 19,17");
+    private static readonly Geometry SpeakerLow = Geometry.Parse(SpeakerBase + " M16.5,9.5 A3.5,3.5 0 0 1 16.5,14.5");
+    private static readonly Geometry SpeakerMuted = Geometry.Parse(SpeakerBase + " M17,9.5 L22,14.5 M22,9.5 L17,14.5");
+    private static readonly Brush DarkButton = Frozen(Color.FromRgb(0x1C, 0x1C, 0x1E));
+    private static readonly Brush MutedButton = Frozen(Color.FromRgb(0x3A, 0x1D, 0x1C));
     private static readonly Brush White = Brushes.White;
     private static readonly Brush Red = Frozen(Color.FromRgb(0xFF, 0x69, 0x61));
     private static readonly Brush Orange = Frozen(Color.FromRgb(0xFF, 0xB3, 0x40));
@@ -64,6 +71,7 @@ public partial class IslandWindow : Window, IDisposable
         _audio = new AudioService(Dispatcher);
         _audio.OutputChanged += OnOutputChanged;
         _audio.MicChanged += OnMicChanged;
+        _audio.VolumeChanged += OnVolumeChanged;
         _monitor.Updated += OnMonitorUpdated;
         _monitor.AlertChanged += () => { UpdateAlertTexts(); Render(); };
 
@@ -78,8 +86,9 @@ public partial class IslandWindow : Window, IDisposable
         ShelfList.ItemsSource = _shelf.Items;
         _shelf.Items.CollectionChanged += (_, _) => UpdateShelfEmpty();
         UpdateShelfEmpty();
-        OutputName.Text = _audio.OutputName;
+        UpdateOutputIcon();
         OnMicChanged();
+        OnVolumeChanged();
 
         Island.SizeChanged += (_, _) => UpdateShape();
         Island.MouseEnter += (_, _) => { if (!_expanded) _openTimer.Start(); };
@@ -100,8 +109,14 @@ public partial class IslandWindow : Window, IDisposable
         PlayButton.Click += async (_, _) => await _media.PlayPauseAsync();
         NextButton.Click += async (_, _) => await _media.NextAsync();
         PrevButton.Click += async (_, _) => await _media.PreviousAsync();
-        OutputChip.Click += (_, _) => ToggleDeviceList();
-        MicChip.Click += (_, _) => _audio.ToggleMic();
+        OutputButton.Click += (_, _) => ToggleDeviceList();
+        MicButton.Click += (_, _) => _audio.ToggleMic();
+        VolumeButton.Click += (_, _) => ToggleVolume();
+        VolumeButton.MouseWheel += (_, e) => { _audio.SetVolume(_audio.Volume + e.Delta / 120.0 * 0.02); e.Handled = true; };
+        VolumeTrack.MouseLeftButtonDown += (_, e) => { VolumeTrack.CaptureMouse(); SetVolumeFromMouse(e); e.Handled = true; };
+        VolumeTrack.MouseMove += (_, e) => { if (VolumeTrack.IsMouseCaptured) SetVolumeFromMouse(e); };
+        VolumeTrack.MouseLeftButtonUp += (_, e) => { VolumeTrack.ReleaseMouseCapture(); e.Handled = true; };
+        VolumeTrack.SizeChanged += (_, _) => OnVolumeChanged();
         MicBubble.Click += (_, _) => _audio.ToggleMic();
         TaskManagerButton.Click += (_, _) => OpenTaskManager();
         SilenceButton.Click += (_, _) => { _monitor.Silence(TimeSpan.FromMinutes(30)); Render(); };
@@ -209,12 +224,13 @@ public partial class IslandWindow : Window, IDisposable
     private void OnMediaChanged()
     {
         var s = _media.Current;
-        TitleText.Text = s.Title.Length > 0 ? s.Title : "—";
-        ArtistText.Text = s.Artist.Length > 0 && s.App.Length > 0 ? $"{s.Artist} · {s.App}" : (s.Artist.Length > 0 ? s.Artist : s.App);
-        ArtBox.Background = s.Art is null ? EmptyArt : new ImageBrush(s.Art) { Stretch = Stretch.UniformToFill };
+        TitleText.Text = !s.HasSession ? "Nada tocando agora" : s.Title.Length > 0 ? s.Title : "—";
+        TitleText.ToolTip = s.HasSession ? s.Title : null;
+        ArtistText.Text = !s.HasSession ? "" : s.Artist.Length > 0 && s.App.Length > 0 ? $"{s.Artist} · {s.App}" : (s.Artist.Length > 0 ? s.Artist : s.App);
         PlayIcon.Data = s.IsPlaying ? PauseGeometry : PlayGeometry;
-        Player.Visibility = s.HasSession ? Visibility.Visible : Visibility.Collapsed;
-        NothingPlaying.Visibility = s.HasSession ? Visibility.Collapsed : Visibility.Visible;
+        // Sem música: somem os botões de mídia e a linha do tempo; saída, microfone e volume continuam.
+        MediaButtons.Visibility = s.HasSession ? Visibility.Visible : Visibility.Hidden;
+        ProgressRow.Visibility = s.HasSession && VolumeRow.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Hidden;
         Render();
         UpdateProgress();
     }
@@ -223,13 +239,48 @@ public partial class IslandWindow : Window, IDisposable
 
     private void OnOutputChanged()
     {
-        OutputName.Text = _audio.OutputName;
+        UpdateOutputIcon();
         if (DeviceList.Visibility == Visibility.Visible) DeviceItems.ItemsSource = _audio.GetOutputs();
         OutputToastText.Text = _audio.OutputName;
         _outputToast = true;
         _outputToastTimer.Stop();
         _outputToastTimer.Start();
         Render();
+    }
+
+    private void UpdateOutputIcon()
+    {
+        var icon = _audio.OutputIsHeadphones ? PhonesGeometry : SpeakerHigh;
+        OutputIcon.Data = icon;
+        OutputToastIcon.Data = icon;
+        OutputButton.ToolTip = $"Saída: {_audio.OutputName}";
+    }
+
+    private void ToggleVolume()
+    {
+        var open = VolumeRow.Visibility != Visibility.Visible;
+        VolumeRow.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        ProgressRow.Visibility = !open && _media.Current.HasSession ? Visibility.Visible : Visibility.Hidden;
+        OnVolumeChanged();
+    }
+
+    private void SetVolumeFromMouse(MouseEventArgs e)
+    {
+        var w = VolumeTrack.ActualWidth;
+        if (w <= 0) return;
+        _audio.SetVolume(e.GetPosition(VolumeTrack).X / w);
+    }
+
+    private void OnVolumeChanged()
+    {
+        var v = _audio.VolumeMuted ? 0 : _audio.Volume;
+        VolumeIcon.Data = v <= 0.001 ? SpeakerMuted : v < 0.5 ? SpeakerLow : SpeakerHigh;
+        VolumeButton.ToolTip = $"Volume: {v * 100:0}% (role a rodinha para ajustar)";
+        VolumeText.Text = $"{v * 100:0}%";
+        var w = VolumeTrack.ActualWidth;
+        if (w <= 0) return;
+        VolumeFill.Width = w * v;
+        VolumeKnob.Margin = new Thickness(Math.Max(0, (w - VolumeKnob.Width) * v), 0, 0, 0);
     }
 
     private void ToggleDeviceList()
@@ -252,11 +303,12 @@ public partial class IslandWindow : Window, IDisposable
     private void OnMicChanged()
     {
         var muted = _audio.MicMuted;
-        MicChipIcon.Data = muted ? MicOffGeometry : MicGeometry;
-        MicChipIcon.Stroke = muted ? Red : White;
-        MicChipText.Text = !_audio.HasMicrophone ? "Sem microfone" : muted ? "Microfone mudo" : "Microfone ligado";
-        MicChipText.Foreground = muted ? Red : White;
-        MicChip.IsEnabled = _audio.HasMicrophone;
+        MicIcon.Data = muted ? MicOffGeometry : MicGeometry;
+        MicIcon.Stroke = muted ? Red : White;
+        MicButton.Background = muted ? MutedButton : DarkButton;
+        MicButton.IsEnabled = _audio.HasMicrophone;
+        MicButton.ToolTip = !_audio.HasMicrophone ? "Nenhum microfone"
+            : $"{_audio.MicName} · {(muted ? "mudo (clique para ligar)" : "ligado (clique para mutar)")}";
         Render();
     }
 
@@ -422,7 +474,13 @@ public partial class IslandWindow : Window, IDisposable
 
         SetBars(target == Mode.Music && IsVisible);
         if (target == Mode.Expanded && s.IsPlaying) _progressTimer.Start(); else _progressTimer.Stop();
-        if (target != Mode.Expanded) DeviceList.Visibility = Visibility.Collapsed;
+        if (target != Mode.Expanded && (DeviceList.Visibility == Visibility.Visible || VolumeRow.Visibility == Visibility.Visible))
+        {
+            // Ao fechar, a ilha volta a mostrar o player normal na próxima vez.
+            DeviceList.Visibility = Visibility.Collapsed;
+            VolumeRow.Visibility = Visibility.Collapsed;
+            ProgressRow.Visibility = s.HasSession ? Visibility.Visible : Visibility.Hidden;
+        }
         SetBubble(_audio.MicMuted && target is Mode.Music or Mode.Alert);
 
         var size = target switch
@@ -505,7 +563,7 @@ public partial class IslandWindow : Window, IDisposable
         var w = Island.ActualWidth;
         var h = Island.ActualHeight;
         if (w <= 0 || h <= 0) return;
-        var r = Math.Min(h / 2, 28);
+        var r = Math.Min(h / 2, 26);
         BlackBody.CornerRadius = new CornerRadius(r);
         ContentHost.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
     }

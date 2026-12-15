@@ -1,8 +1,6 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Windows.Media.Control;
 
@@ -15,7 +13,6 @@ public sealed record MediaState
     public string Title { get; init; } = "";
     public string Artist { get; init; } = "";
     public string App { get; init; } = "";
-    public ImageSource? Art { get; init; }
     public TimeSpan Duration { get; init; }
     public TimeSpan Position { get; init; }
     public DateTimeOffset PositionAt { get; init; }
@@ -154,37 +151,11 @@ public sealed class MediaService
         try
         {
             var props = await session.TryGetMediaPropertiesAsync();
-            ImageSource? art = null;
-            if (props.Thumbnail is not null)
-            {
-                try
-                {
-                    using var winStream = await props.Thumbnail.OpenReadAsync();
-                    if (winStream.Size <= 8 * 1024 * 1024)
-                    {
-                        using var stream = winStream.AsStreamForRead();
-                        using var memory = new MemoryStream();
-                        await stream.CopyToAsync(memory);
-                        memory.Position = 0;
-                        var image = new BitmapImage();
-                        image.BeginInit();
-                        image.CacheOption = BitmapCacheOption.OnLoad;
-                        image.DecodePixelWidth = 112; // a capa aparece com 56 px: não precisa guardar maior
-                        image.StreamSource = memory;
-                        image.EndInit();
-                        image.Freeze();
-                        art = image;
-                    }
-                }
-                catch (Exception ex) { Log.Error("Ler capa", ex); }
-            }
-
             if (generation != _metadataGeneration || !ReferenceEquals(session, _session)) return;
             Current = Current with
             {
                 Title = string.IsNullOrWhiteSpace(props.Title) ? "Sem título" : props.Title,
                 Artist = props.Artist ?? "",
-                Art = art,
             };
             Changed?.Invoke();
         }

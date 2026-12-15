@@ -7,15 +7,18 @@ e se abre quando você passa o mouse.
 
 - Pílula preta no topo da tela quando nada está acontecendo.
 - Música tocando: a pílula mostra barrinhas de som.
-- Passe o mouse: abre o painel com o player (capa, nome, tempo, anterior / pausar / próxima) e a estante.
+- Passe o mouse: abre o painel com o player (nome, artista, tempo, anterior / pausar / próxima) e a estante.
+  Na linha dos controles: 🎧 saída de áudio (à esquerda), 🎤 microfone e 🔊 volume (à direita).
   Fecha assim que o mouse sai. Um clique deixa aberta; outro clique volta ao normal.
 - **Estante de arquivos:** arraste arquivos ou pastas para a ilha e arraste de volta para qualquer pasta ou programa.
   Clique duas vezes num item para abrir; o "x" tira da estante. A estante guarda só o caminho: nada é copiado.
 - **Print na estante:** tire um print (Win+Shift+S ou PrtScn), aparece "Print salvo" por 4 segundos e o print
   fica na estante. Ele sai da estante quando você arrasta para algum lugar, ou depois de 12 horas.
-- **Saída de áudio:** no painel aberto, clique no chip da saída (ex.: "Fones de ouvido") e escolha outra.
+- **Volume:** clique no 🔊 e a linha do tempo vira uma barra de volume (clique ou arraste). Também dá para
+  usar a rodinha do mouse em cima do 🔊. É o volume geral do Windows.
+- **Saída de áudio:** no painel aberto, clique no ícone 🎧 (o nome aparece ao passar o mouse) e escolha outra.
   Quando a saída muda (pela ilha ou ao conectar um fone), aparece um aviso rápido com o nome dela.
-- **Microfone:** o chip do microfone muta/desmuta o microfone no Windows (vale para todos os programas).
+- **Microfone:** um clique no ícone 🎤 muta/desmuta o microfone no Windows (vale para todos os programas).
   Enquanto estiver mudo, a pílula mostra "Mudo" em vermelho, ou uma bolinha vermelha ao lado se estiver
   mostrando outra coisa. Clicar na bolinha desmuta. Obs.: Discord/Teams/Meet não ficam sabendo do mudo
   do Windows, então o botão deles continua parecendo "ligado".

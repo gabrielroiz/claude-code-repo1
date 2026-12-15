@@ -17,22 +17,42 @@ public sealed class AudioService : IDisposable
     private readonly IMMDeviceEnumerator? _enumerator;
     private readonly DeviceNotifications? _notifications;
     private readonly MuteNotifications _muteCallback;
+    private readonly VolumeNotifications _volumeCallback;
     private IAudioEndpointVolume? _micVolume;
+    private IAudioEndpointVolume? _outputVolume;
     private Guid _context = Guid.NewGuid();
 
     public string OutputName { get; private set; } = "Sem saída de áudio";
     public string? OutputId { get; private set; }
     public bool HasMicrophone => _micVolume is not null;
     public bool MicMuted { get; private set; }
+    public string MicName { get; private set; } = "";
+    /// <summary>Volume geral do Windows, de 0 a 1.</summary>
+    public double Volume { get; private set; }
+    public bool VolumeMuted { get; private set; }
+
+    /// <summary>Fone de ouvido/headset (pelo nome do dispositivo); senão é tratado como alto-falante.</summary>
+    public bool OutputIsHeadphones
+    {
+        get
+        {
+            var n = OutputName.ToLowerInvariant();
+            foreach (var word in new[] { "fone", "headphone", "headset", "earphone", "earbud", "buds", "airpods", "auricular", "auscult" })
+                if (n.Contains(word)) return true;
+            return false;
+        }
+    }
 
     /// <summary>A saída padrão mudou (pela ilha, pelo Windows ou ao conectar um fone).</summary>
     public event Action? OutputChanged;
     public event Action? MicChanged;
+    public event Action? VolumeChanged;
 
     public AudioService(Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
         _muteCallback = new MuteNotifications(this);
+        _volumeCallback = new VolumeNotifications(this);
         try
         {
             _enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
@@ -83,10 +103,13 @@ public sealed class AudioService : IDisposable
         if (_enumerator is null) return;
         try
         {
+            DetachOutputVolume();
             if (_enumerator.GetDefaultAudioEndpoint(EDataFlow.Render, ERole.Multimedia, out var device) == 0)
             {
                 OutputId = CoreAudioNative.GetId(device);
                 OutputName = CoreAudioNative.GetName(device);
+                _outputVolume = ActivateVolume(device);
+                _outputVolume?.RegisterControlChangeNotify(_volumeCallback);
             }
             else
             {
@@ -95,6 +118,50 @@ public sealed class AudioService : IDisposable
             }
         }
         catch (Exception ex) { Log.Error("Ler saída de áudio", ex); }
+        ReadVolume();
+    }
+
+    // ---------- Volume geral ----------
+
+    public void SetVolume(double value)
+    {
+        if (_outputVolume is null) return;
+        value = Math.Clamp(value, 0, 1);
+        try
+        {
+            _outputVolume.SetMasterVolumeLevelScalar((float)value, ref _context);
+            if (VolumeMuted && value > 0) _outputVolume.SetMute(false, ref _context); // mexeu no volume: tira do mudo
+        }
+        catch (Exception ex) { Log.Error("Mudar volume", ex); }
+        ReadVolume();
+    }
+
+    private void ReadVolume()
+    {
+        double volume = 0;
+        var muted = false;
+        try
+        {
+            if (_outputVolume is not null)
+            {
+                _outputVolume.GetMasterVolumeLevelScalar(out var level);
+                _outputVolume.GetMute(out muted);
+                volume = level;
+            }
+        }
+        catch (Exception ex) { Log.Error("Ler volume", ex); }
+        if (Math.Abs(volume - Volume) < 0.001 && muted == VolumeMuted) return;
+        Volume = volume;
+        VolumeMuted = muted;
+        VolumeChanged?.Invoke();
+    }
+
+    private void DetachOutputVolume()
+    {
+        if (_outputVolume is null) return;
+        try { _outputVolume.UnregisterControlChangeNotify(_volumeCallback); } catch { }
+        Marshal.ReleaseComObject(_outputVolume);
+        _outputVolume = null;
     }
 
     // ---------- Microfone ----------
@@ -130,8 +197,10 @@ public sealed class AudioService : IDisposable
         if (_enumerator is null) return;
         try
         {
+            MicName = "";
             if (_enumerator.GetDefaultAudioEndpoint(EDataFlow.Capture, ERole.Console, out var mic) == 0)
             {
+                MicName = CoreAudioNative.GetName(mic);
                 _micVolume = ActivateVolume(mic);
                 _micVolume?.RegisterControlChangeNotify(_muteCallback);
             }
@@ -195,10 +264,22 @@ public sealed class AudioService : IDisposable
         }
     }
 
+    private sealed class VolumeNotifications : IAudioEndpointVolumeCallback
+    {
+        private readonly AudioService _owner;
+        public VolumeNotifications(AudioService owner) => _owner = owner;
+        public int OnNotify(IntPtr data)
+        {
+            _owner._dispatcher.BeginInvoke(_owner.ReadVolume);
+            return 0;
+        }
+    }
+
     public void Dispose()
     {
         try
         {
+            if (_outputVolume is not null) _outputVolume.UnregisterControlChangeNotify(_volumeCallback);
             if (_micVolume is not null) _micVolume.UnregisterControlChangeNotify(_muteCallback);
             if (_enumerator is not null && _notifications is not null) _enumerator.UnregisterEndpointNotificationCallback(_notifications);
         }
