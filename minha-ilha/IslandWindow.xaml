@@ -1,0 +1,143 @@
+<Window x:Class="MinhaIlha.IslandWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Minha Ilha"
+        Width="640" Height="260"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <!-- A janela é toda transparente: cliques nas partes vazias passam para o que está embaixo.
+         Só a ilha (a pílula) recebe o mouse. -->
+    <Window.Resources>
+        <Style x:Key="IconButton" TargetType="Button">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="22">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.8"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="RenderTransformOrigin" Value="0.5,0.5"/>
+                                <Setter TargetName="Bg" Property="RenderTransform">
+                                    <Setter.Value><ScaleTransform ScaleX="0.92" ScaleY="0.92"/></Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.35"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Bar" TargetType="Rectangle">
+            <Setter Property="Width" Value="3"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Margin" Value="1.5,0"/>
+            <Setter Property="RadiusX" Value="1.5"/>
+            <Setter Property="RadiusY" Value="1.5"/>
+            <Setter Property="Fill" Value="#5EE08A"/>
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
+              Width="96" Height="34" Cursor="Hand">
+
+            <!-- Estado parado: pílula de vidro (liquid glass) -->
+            <Grid x:Name="GlassLayer">
+                <Border x:Name="GlassRim" Background="#1C1C1E" Margin="1.5,1.5,-1.5,-1.5" CornerRadius="17"/>
+                <Border x:Name="GlassBody" CornerRadius="17" BorderThickness="1" BorderBrush="#D9FFFFFF">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
+                            <GradientStop Color="#F5FFFFFF" Offset="0"/>
+                            <GradientStop Color="#D8EEF0F5" Offset="0.55"/>
+                            <GradientStop Color="#C8DADDE5" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="14" ShadowDepth="4" Direction="270" Opacity="0.22" Color="#141820"/>
+                    </Border.Effect>
+                </Border>
+                <Border x:Name="GlassShine" CornerRadius="17" Margin="2" BorderThickness="1.5,1.5,0,0" BorderBrush="#F2FFFFFF" Opacity="0.9"/>
+            </Grid>
+
+            <!-- Fundo preto: música, painel aberto -->
+            <Border x:Name="BlackBody" Background="Black" CornerRadius="18" Opacity="0"/>
+
+            <!-- Conteúdo, recortado no formato da ilha durante a animação -->
+            <Grid x:Name="ContentHost">
+
+                <!-- Minimizada com música: só as barrinhas -->
+                <StackPanel x:Name="CompactMusic" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+                    <Rectangle x:Name="Bar1" Style="{StaticResource Bar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
+                    <Rectangle x:Name="Bar2" Style="{StaticResource Bar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="1"/></Rectangle.RenderTransform></Rectangle>
+                    <Rectangle x:Name="Bar3" Style="{StaticResource Bar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
+                    <Rectangle x:Name="Bar4" Style="{StaticResource Bar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.85"/></Rectangle.RenderTransform></Rectangle>
+                </StackPanel>
+
+                <!-- Aberta sem nada tocando -->
+                <TextBlock x:Name="NothingPlaying" Text="Nada tocando agora" Foreground="#AEAEB2" FontSize="13"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
+
+                <!-- Aberta: player -->
+                <Grid x:Name="Player" Width="360" Margin="0,18,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                      Opacity="0" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" LastChildFill="True">
+                        <Border x:Name="ArtBox" DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="12" Background="#2C2C2E">
+                            <Border.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.4"/></Border.Effect>
+                        </Border>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="TitleText" Text="—" Foreground="White" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="ArtistText" Text="" Foreground="#AEAEB2" FontSize="13" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Grid Grid.Row="1" Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="36"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="36"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="PositionText" Grid.Column="0" Text="0:00" Foreground="#AEAEB2" FontSize="11" VerticalAlignment="Center"/>
+                        <Grid x:Name="Track" Grid.Column="1" Height="4" Margin="4,0" VerticalAlignment="Center">
+                            <Border Background="#3A3A3C" CornerRadius="2"/>
+                            <Border x:Name="ProgressFill" Background="White" CornerRadius="2" HorizontalAlignment="Left" Width="0"/>
+                        </Grid>
+                        <TextBlock x:Name="DurationText" Grid.Column="2" Text="0:00" Foreground="#AEAEB2" FontSize="11" VerticalAlignment="Center" TextAlignment="Right"/>
+                    </Grid>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+                        <Button x:Name="PrevButton" Style="{StaticResource IconButton}" ToolTip="Anterior" AutomationProperties.Name="Anterior">
+                            <Path Data="M6,5 H8 V19 H6 Z M20,5 V19 L9,12 Z" Fill="White" Width="18" Height="18" Stretch="Uniform"/>
+                        </Button>
+                        <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Background="White" Margin="10,0" AutomationProperties.Name="Tocar ou pausar">
+                            <Path x:Name="PlayIcon" Data="M7,5 H11 V19 H7 Z M13,5 H17 V19 H13 Z" Fill="Black" Width="18" Height="18" Stretch="Uniform"/>
+                        </Button>
+                        <Button x:Name="NextButton" Style="{StaticResource IconButton}" ToolTip="Próxima" AutomationProperties.Name="Próxima">
+                            <Path Data="M16,5 H18 V19 H16 Z M4,5 V19 L15,12 Z" Fill="White" Width="18" Height="18" Stretch="Uniform"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
