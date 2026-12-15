@@ -3,12 +3,16 @@
 Uma "ilha dinâmica" para o Windows: uma pílula no topo da tela que mostra o que está tocando
 e se abre quando você passa o mouse.
 
-## Etapa 1 (esta versão)
+## O que ela faz (etapas 1 e 2)
 
-- Pílula de vidro no topo da tela quando nada está acontecendo.
-- Música tocando: a pílula fica preta com barrinhas de som.
-- Passe o mouse: abre o player (capa, nome, artista, tempo, anterior / pausar / próxima).
-  Fecha sozinha 1 segundo depois que o mouse sai. Um clique deixa aberta; outro clique volta ao normal.
+- Pílula preta no topo da tela quando nada está acontecendo.
+- Música tocando: a pílula mostra barrinhas de som.
+- Passe o mouse: abre o painel com o player (capa, nome, tempo, anterior / pausar / próxima) e a estante.
+  Fecha assim que o mouse sai. Um clique deixa aberta; outro clique volta ao normal.
+- **Estante de arquivos:** arraste arquivos ou pastas para a ilha e arraste de volta para qualquer pasta ou programa.
+  Clique duas vezes num item para abrir; o "x" tira da estante. A estante guarda só o caminho: nada é copiado.
+- **Print na estante:** tire um print (Win+Shift+S ou PrtScn), aparece "Print salvo" por 4 segundos e o print
+  fica na estante. Ele sai da estante quando você arrasta para algum lugar, ou depois de 12 horas.
 - Some por completo em tela cheia (jogos, filmes, vídeo em tela cheia) e volta ao sair.
 - Ícone perto do relógio (botão direito): **Iniciar com o Windows** e **Sair**.
 
@@ -31,7 +35,6 @@ Os erros ficam anotados em `%LOCALAPPDATA%\MinhaIlha\erros.log`.
 
 ## Próximas etapas
 
-2. Estante de arquivos e print direto na estante
 3. Trocar a saída de áudio e mutar o microfone
 4. Alerta de uso alto (CPU/RAM)
 5. Ajustes finais

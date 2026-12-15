@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Minha Ilha"
-        Width="640" Height="260"
+        Width="700" Height="260"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
         FontFamily="Segoe UI Variable Text, Segoe UI"
@@ -20,7 +20,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="22">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="22" RenderTransformOrigin="0.5,0.5">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -28,7 +28,6 @@
                                 <Setter TargetName="Bg" Property="Opacity" Value="0.8"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bg" Property="RenderTransformOrigin" Value="0.5,0.5"/>
                                 <Setter TargetName="Bg" Property="RenderTransform">
                                     <Setter.Value><ScaleTransform ScaleX="0.92" ScaleY="0.92"/></Setter.Value>
                                 </Setter>
@@ -54,88 +53,158 @@
 
     <Grid>
         <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
-              Width="96" Height="34" Cursor="Hand">
+              Width="96" Height="34" Cursor="Hand" AllowDrop="True">
 
-            <!-- Estado parado: pílula de vidro (liquid glass) -->
-            <Grid x:Name="GlassLayer">
-                <Border x:Name="GlassRim" Background="#1C1C1E" Margin="1.5,1.5,-1.5,-1.5" CornerRadius="17"/>
-                <Border x:Name="GlassBody" CornerRadius="17" BorderThickness="1" BorderBrush="#D9FFFFFF">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
-                            <GradientStop Color="#F5FFFFFF" Offset="0"/>
-                            <GradientStop Color="#D8EEF0F5" Offset="0.55"/>
-                            <GradientStop Color="#C8DADDE5" Offset="1"/>
-                        </LinearGradientBrush>
-                    </Border.Background>
-                    <Border.Effect>
-                        <DropShadowEffect BlurRadius="14" ShadowDepth="4" Direction="270" Opacity="0.22" Color="#141820"/>
-                    </Border.Effect>
-                </Border>
-                <Border x:Name="GlassShine" CornerRadius="17" Margin="2" BorderThickness="1.5,1.5,0,0" BorderBrush="#F2FFFFFF" Opacity="0.9"/>
-            </Grid>
-
-            <!-- Fundo preto: música, painel aberto -->
-            <Border x:Name="BlackBody" Background="Black" CornerRadius="18" Opacity="0"/>
+            <Border x:Name="BlackBody" Background="Black" CornerRadius="17"/>
 
             <!-- Conteúdo, recortado no formato da ilha durante a animação -->
             <Grid x:Name="ContentHost">
 
                 <!-- Minimizada com música: só as barrinhas -->
                 <StackPanel x:Name="CompactMusic" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
-                    <Rectangle x:Name="Bar1" Style="{StaticResource Bar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
-                    <Rectangle x:Name="Bar2" Style="{StaticResource Bar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="1"/></Rectangle.RenderTransform></Rectangle>
-                    <Rectangle x:Name="Bar3" Style="{StaticResource Bar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
-                    <Rectangle x:Name="Bar4" Style="{StaticResource Bar}"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.85"/></Rectangle.RenderTransform></Rectangle>
+                    <Rectangle x:Name="Bar1" Style="{StaticResource Bar}"/>
+                    <Rectangle x:Name="Bar2" Style="{StaticResource Bar}"/>
+                    <Rectangle x:Name="Bar3" Style="{StaticResource Bar}"/>
+                    <Rectangle x:Name="Bar4" Style="{StaticResource Bar}"/>
                 </StackPanel>
 
-                <!-- Aberta sem nada tocando -->
-                <TextBlock x:Name="NothingPlaying" Text="Nada tocando agora" Foreground="#AEAEB2" FontSize="13"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
-
-                <!-- Aberta: player -->
-                <Grid x:Name="Player" Width="360" Margin="0,18,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
-                      Opacity="0" Visibility="Collapsed">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <DockPanel Grid.Row="0" LastChildFill="True">
-                        <Border x:Name="ArtBox" DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="12" Background="#2C2C2E">
-                            <Border.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.4"/></Border.Effect>
+                <!-- Aviso rápido: print salvo na estante -->
+                <StackPanel x:Name="Toast" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center"
+                            Margin="10,0,16,0" Opacity="0" Visibility="Collapsed">
+                    <Canvas Width="36" Height="30">
+                        <Border Canvas.Left="2" Canvas.Top="2" Width="14" Height="8" CornerRadius="3,5,0,0" Background="#D1D1D6"/>
+                        <Border Canvas.Left="2" Canvas.Top="5" Width="32" Height="22" CornerRadius="4" Background="#D1D1D6"/>
+                        <Border Canvas.Left="6" Canvas.Top="3" Width="24" Height="15" CornerRadius="3" Background="#6F86AD">
+                            <Border.RenderTransform><RotateTransform Angle="-6"/></Border.RenderTransform>
                         </Border>
-                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="TitleText" Text="—" Foreground="White" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="ArtistText" Text="" Foreground="#AEAEB2" FontSize="13" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                    </DockPanel>
+                        <Border Canvas.Left="8" Canvas.Top="6" Width="22" Height="14" CornerRadius="3" Background="White"/>
+                        <Border Canvas.Left="0" Canvas.Top="12" Width="36" Height="18" CornerRadius="5" Background="#E6FAFAFC" BorderBrush="White" BorderThickness="1"/>
+                    </Canvas>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Print salvo" Foreground="White" FontSize="13" FontWeight="Medium"/>
+                        <TextBlock x:Name="ToastDetail" Text="Estante" Foreground="#AEAEB2" FontSize="11"/>
+                    </StackPanel>
+                </StackPanel>
 
-                    <Grid Grid.Row="1" Margin="0,14,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="36"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="36"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="PositionText" Grid.Column="0" Text="0:00" Foreground="#AEAEB2" FontSize="11" VerticalAlignment="Center"/>
-                        <Grid x:Name="Track" Grid.Column="1" Height="4" Margin="4,0" VerticalAlignment="Center">
-                            <Border Background="#3A3A3C" CornerRadius="2"/>
-                            <Border x:Name="ProgressFill" Background="White" CornerRadius="2" HorizontalAlignment="Left" Width="0"/>
+                <!-- Aberta: player + estante -->
+                <Grid x:Name="Expanded" Width="572" Margin="0,18,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                      Opacity="0" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="330"/>
+                        <ColumnDefinition Width="20"/>
+                        <ColumnDefinition Width="1"/>
+                        <ColumnDefinition Width="20"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Player -->
+                    <Grid Grid.Column="0" Height="138">
+                        <TextBlock x:Name="NothingPlaying" Text="Nada tocando agora" Foreground="#AEAEB2" FontSize="13"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Grid x:Name="Player">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" LastChildFill="True">
+                                <Border x:Name="ArtBox" DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="12" Background="#2C2C2E"/>
+                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TitleText" Text="—" Foreground="White" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="ArtistText" Text="" Foreground="#AEAEB2" FontSize="13" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Grid Grid.Row="1" Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="36"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="36"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="PositionText" Grid.Column="0" Text="" Foreground="#AEAEB2" FontSize="11" VerticalAlignment="Center"/>
+                                <Grid x:Name="Track" Grid.Column="1" Height="4" Margin="4,0" VerticalAlignment="Center">
+                                    <Border Background="#3A3A3C" CornerRadius="2"/>
+                                    <Border x:Name="ProgressFill" Background="White" CornerRadius="2" HorizontalAlignment="Left" Width="0"/>
+                                </Grid>
+                                <TextBlock x:Name="DurationText" Grid.Column="2" Text="" Foreground="#AEAEB2" FontSize="11" VerticalAlignment="Center" TextAlignment="Right"/>
+                            </Grid>
+
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+                                <Button x:Name="PrevButton" Style="{StaticResource IconButton}" ToolTip="Anterior" AutomationProperties.Name="Anterior">
+                                    <Path Data="M6,5 H8 V19 H6 Z M20,5 V19 L9,12 Z" Fill="White" Width="18" Height="18" Stretch="Uniform"/>
+                                </Button>
+                                <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Background="White" Margin="10,0" AutomationProperties.Name="Tocar ou pausar">
+                                    <Path x:Name="PlayIcon" Data="M8,5 V19 L19,12 Z" Fill="Black" Width="18" Height="18" Stretch="Uniform"/>
+                                </Button>
+                                <Button x:Name="NextButton" Style="{StaticResource IconButton}" ToolTip="Próxima" AutomationProperties.Name="Próxima">
+                                    <Path Data="M16,5 H18 V19 H16 Z M4,5 V19 L15,12 Z" Fill="White" Width="18" Height="18" Stretch="Uniform"/>
+                                </Button>
+                            </StackPanel>
                         </Grid>
-                        <TextBlock x:Name="DurationText" Grid.Column="2" Text="0:00" Foreground="#AEAEB2" FontSize="11" VerticalAlignment="Center" TextAlignment="Right"/>
                     </Grid>
 
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
-                        <Button x:Name="PrevButton" Style="{StaticResource IconButton}" ToolTip="Anterior" AutomationProperties.Name="Anterior">
-                            <Path Data="M6,5 H8 V19 H6 Z M20,5 V19 L9,12 Z" Fill="White" Width="18" Height="18" Stretch="Uniform"/>
-                        </Button>
-                        <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Background="White" Margin="10,0" AutomationProperties.Name="Tocar ou pausar">
-                            <Path x:Name="PlayIcon" Data="M7,5 H11 V19 H7 Z M13,5 H17 V19 H13 Z" Fill="Black" Width="18" Height="18" Stretch="Uniform"/>
-                        </Button>
-                        <Button x:Name="NextButton" Style="{StaticResource IconButton}" ToolTip="Próxima" AutomationProperties.Name="Próxima">
-                            <Path Data="M16,5 H18 V19 H16 Z M4,5 V19 L15,12 Z" Fill="White" Width="18" Height="18" Stretch="Uniform"/>
-                        </Button>
-                    </StackPanel>
+                    <Border Grid.Column="2" Background="#2C2C2E" Height="138"/>
+
+                    <!-- Estante -->
+                    <Grid Grid.Column="4" Height="138">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="ESTANTE" Foreground="#AEAEB2" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <Grid>
+                                <Grid x:Name="ShelfEmpty" Height="48" VerticalAlignment="Top">
+                                    <Rectangle Stroke="#48484A" StrokeThickness="1" StrokeDashArray="4 3" RadiusX="10" RadiusY="10"/>
+                                    <TextBlock Text="Solte arquivos aqui" Foreground="#8E8E93" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                                <ScrollViewer x:Name="ShelfScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                    <ItemsControl x:Name="ShelfList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border x:Name="Row" Background="#1C1C1E" CornerRadius="10" Padding="8,5" Margin="0,0,0,4"
+                                                        ToolTip="{Binding Path}"
+                                                        MouseLeftButtonDown="ShelfItem_MouseDown"
+                                                        MouseLeftButtonUp="ShelfItem_MouseUp"
+                                                        MouseMove="ShelfItem_MouseMove">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="24"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Width="24" Height="20" CornerRadius="4" ClipToBounds="True">
+                                                            <Image Source="{Binding Icon}" Stretch="UniformToFill"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="#E5E5EA" FontSize="12" Margin="8,0,4,0"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        <Button x:Name="RemoveButton" Grid.Column="2" Width="20" Height="20" Opacity="0" Tag="{Binding}"
+                                                                Click="RemoveShelfItem_Click" Cursor="Hand" Focusable="False" ToolTip="Tirar da estante"
+                                                                AutomationProperties.Name="Tirar da estante">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="#3A3A3C" CornerRadius="10">
+                                                                        <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="White" StrokeThickness="1.5" Width="8" Height="8"
+                                                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    </Border>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                                <DataTemplate.Triggers>
+                                                    <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="RemoveButton" Property="Opacity" Value="1"/>
+                                                        <Setter TargetName="Row" Property="Background" Value="#2C2C2E"/>
+                                                    </Trigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </DockPanel>
+                        <!-- Destaque enquanto você arrasta um arquivo por cima -->
+                        <Border x:Name="DropOverlay" BorderBrush="#5EE08A" BorderThickness="1.5" CornerRadius="12" Margin="-6"
+                                Background="#145EE08A" Visibility="Collapsed" IsHitTestVisible="False"/>
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>
