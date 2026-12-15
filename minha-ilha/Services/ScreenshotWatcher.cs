@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -119,15 +120,44 @@ internal sealed class ScreenshotWatcher : IDisposable
         BitmapSource? image = null;
         for (var i = 0; i < 5 && image is null; i++)
         {
-            try { if (System.Windows.Clipboard.ContainsImage()) image = System.Windows.Clipboard.GetImage(); }
+            try { image = ReadClipboardImage(); }
             catch (COMException) { System.Threading.Thread.Sleep(50); } // área de transferência ocupada
         }
         if (image is null) return;
-        image.Freeze();
 
         _pendingImage = image;
         _waitForFile.Stop();
         _waitForFile.Start();
+    }
+
+    /// <summary>
+    /// Lê a imagem da área de transferência já opaca. O jeito padrão do WPF (Clipboard.GetImage)
+    /// costuma vir com a transparência zerada, e o PNG salvo fica invisível.
+    /// </summary>
+    private static BitmapSource? ReadClipboardImage()
+    {
+        BitmapSource? source = null;
+
+        // 1) Formato PNG, quando a Ferramenta de Captura oferece: é a imagem original.
+        var data = System.Windows.Clipboard.GetDataObject();
+        if (data?.GetDataPresent("PNG") == true && data.GetData("PNG") is MemoryStream png)
+        {
+            try
+            {
+                var decoder = BitmapDecoder.Create(png, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                source = decoder.Frames[0];
+            }
+            catch (Exception ex) { Log.Error("Ler PNG da área de transferência", ex); }
+        }
+
+        // 2) Senão, a imagem comum.
+        if (source is null && System.Windows.Clipboard.ContainsImage()) source = System.Windows.Clipboard.GetImage();
+        if (source is null) return null;
+
+        // Bgr32 = sem canal de transparência: o print fica sempre visível.
+        var opaque = new FormatConvertedBitmap(source, PixelFormats.Bgr32, null, 0);
+        opaque.Freeze();
+        return opaque;
     }
 
     private static bool FromSnippingTool()
