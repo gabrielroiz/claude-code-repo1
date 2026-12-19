@@ -5,8 +5,8 @@ e se abre quando você passa o mouse.
 
 ## O que ela faz
 
-- Pílula preta no topo da tela quando nada está acontecendo.
-- Música tocando: a pílula mostra barrinhas de som.
+- Entalhe preto e fino (20 px) colado no topo da tela, com "ombros" curvos, quando nada está acontecendo.
+- Música tocando: o entalhe mostra barrinhas de som. Com o microfone mudo, um ícone vermelho aparece dentro dele.
 - Passe o mouse: abre o painel com o player (nome, artista, tempo, anterior / pausar / próxima) e a estante.
   Na linha dos controles: 🎧 saída de áudio (à esquerda), 🎤 microfone e 🔊 volume (à direita).
   Fecha assim que o mouse sai. Um clique deixa aberta; outro clique volta ao normal.

@@ -74,27 +74,28 @@
             </Setter>
         </Style>
         <Style x:Key="Bar" TargetType="Rectangle">
-            <Setter Property="Width" Value="3"/>
-            <Setter Property="Height" Value="16"/>
-            <Setter Property="Margin" Value="1.5,0"/>
-            <Setter Property="RadiusX" Value="1.5"/>
-            <Setter Property="RadiusY" Value="1.5"/>
+            <Setter Property="Width" Value="2.5"/>
+            <Setter Property="Height" Value="9"/>
+            <Setter Property="Margin" Value="1.25,0"/>
+            <Setter Property="RadiusX" Value="1.25"/>
+            <Setter Property="RadiusY" Value="1.25"/>
             <Setter Property="Fill" Value="#5EE08A"/>
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
         </Style>
     </Window.Resources>
 
     <Grid>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top">
-        <Grid x:Name="Island" VerticalAlignment="Top" Margin="0,8,0,0"
-              Width="96" Height="34" Cursor="Hand" AllowDrop="True">
+        <!-- Entalhe colado na borda de cima da tela (variação "Fino": 20 px quando minimizada) -->
+        <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top"
+              Width="84" Height="20" Cursor="Hand" AllowDrop="True">
 
-            <Border x:Name="BlackBody" Background="Black" CornerRadius="17"/>
+            <!-- Fundo preto com os "ombros" curvos; o desenho é refeito a cada mudança de tamanho -->
+            <Path x:Name="BlackBody" Fill="Black"/>
 
             <!-- Conteúdo, recortado no formato da ilha durante a animação -->
             <Grid x:Name="ContentHost">
 
-                <!-- ===================== MINIMIZADA (sem mudanças) ===================== -->
+                <!-- ===================== MINIMIZADA (entalhe fino) ===================== -->
 
                 <!-- Música: só as barrinhas -->
                 <StackPanel x:Name="CompactMusic" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
@@ -102,12 +103,16 @@
                     <Rectangle x:Name="Bar2" Style="{StaticResource Bar}"/>
                     <Rectangle x:Name="Bar3" Style="{StaticResource Bar}"/>
                     <Rectangle x:Name="Bar4" Style="{StaticResource Bar}"/>
+                    <!-- Microfone mudo junto da música: ícone dentro do próprio entalhe -->
+                    <Path x:Name="MusicMicIcon" Data="{StaticResource IconMicOff}" Stroke="#FF6961" StrokeThickness="2.4" Width="11" Height="11"
+                          Stretch="Uniform" Margin="24,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                 </StackPanel>
 
                 <!-- Aviso rápido: print salvo na estante -->
                 <StackPanel x:Name="Toast" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center"
-                            Margin="10,0,16,0" Opacity="0" Visibility="Collapsed">
+                            Margin="9,0,14,0" Opacity="0" Visibility="Collapsed">
                     <Canvas Width="36" Height="30">
+                        <Canvas.LayoutTransform><ScaleTransform ScaleX="0.66" ScaleY="0.66"/></Canvas.LayoutTransform>
                         <Border Canvas.Left="2" Canvas.Top="2" Width="14" Height="8" CornerRadius="3,5,0,0" Background="#D1D1D6"/>
                         <Border Canvas.Left="2" Canvas.Top="5" Width="32" Height="22" CornerRadius="4" Background="#D1D1D6"/>
                         <Border Canvas.Left="6" Canvas.Top="3" Width="24" Height="15" CornerRadius="3" Background="#6F86AD">
@@ -116,32 +121,34 @@
                         <Border Canvas.Left="8" Canvas.Top="6" Width="22" Height="14" CornerRadius="3" Background="White"/>
                         <Border Canvas.Left="0" Canvas.Top="12" Width="36" Height="18" CornerRadius="5" Background="#E6FAFAFC" BorderBrush="White" BorderThickness="1"/>
                     </Canvas>
-                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="Print salvo" Foreground="White" FontSize="13" FontWeight="Medium"/>
-                        <TextBlock x:Name="ToastDetail" Text="Estante" Foreground="#AEAEB2" FontSize="11"/>
+                    <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Print salvo" Foreground="White" FontSize="11" FontWeight="Medium"/>
+                        <TextBlock x:Name="ToastDetail" Text="Estante" Foreground="#AEAEB2" FontSize="10"/>
                     </StackPanel>
                 </StackPanel>
 
                 <!-- Microfone mudo -->
                 <StackPanel x:Name="MutedCompact" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center"
-                            Margin="12,0,14,0" Opacity="0" Visibility="Collapsed">
-                    <Path Data="{StaticResource IconMicOff}" Stroke="#FF6961" StrokeThickness="2" Width="16" Height="16" Stretch="Uniform"/>
-                    <TextBlock Text="Mudo" Foreground="#FF6961" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            Margin="12,0,12,0" Opacity="0" Visibility="Collapsed">
+                    <Path Data="{StaticResource IconMicOff}" Stroke="#FF6961" StrokeThickness="2.4" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                    <TextBlock Text="Mudo" Foreground="#FF6961" FontSize="11" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <!-- Alerta de uso alto -->
                 <StackPanel x:Name="AlertCompact" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center"
-                            Margin="12,0,14,0" Opacity="0" Visibility="Collapsed">
-                    <Path Data="{StaticResource IconWarn}" Stroke="#FFB340" StrokeThickness="2" Width="16" Height="16" Stretch="Uniform"/>
-                    <TextBlock x:Name="AlertCompactValue" Foreground="#FFB340" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="AlertCompactName" Foreground="#C7C7CC" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center" MaxWidth="160" TextTrimming="CharacterEllipsis"/>
+                            Margin="12,0,12,0" Opacity="0" Visibility="Collapsed">
+                    <Path Data="{StaticResource IconWarn}" Stroke="#FFB340" StrokeThickness="2.4" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="AlertCompactValue" Foreground="#FFB340" FontSize="11" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="AlertCompactName" Foreground="#C7C7CC" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
+                    <Path x:Name="AlertMicIcon" Data="{StaticResource IconMicOff}" Stroke="#FF6961" StrokeThickness="2.4" Width="11" Height="11"
+                          Stretch="Uniform" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                 </StackPanel>
 
                 <!-- Aviso rápido: saída de áudio trocada -->
                 <StackPanel x:Name="OutputToast" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center"
-                            Margin="12,0,14,0" Opacity="0" Visibility="Collapsed">
-                    <Path x:Name="OutputToastIcon" Data="{StaticResource IconPhones}" Stroke="White" StrokeThickness="2" Width="16" Height="16" Stretch="Uniform"/>
-                    <TextBlock x:Name="OutputToastText" Foreground="White" FontSize="13" FontWeight="Medium" Margin="8,0,0,0" VerticalAlignment="Center" MaxWidth="240" TextTrimming="CharacterEllipsis"/>
+                            Margin="12,0,12,0" Opacity="0" Visibility="Collapsed">
+                    <Path x:Name="OutputToastIcon" Data="{StaticResource IconPhones}" Stroke="White" StrokeThickness="2.2" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="OutputToastText" Foreground="White" FontSize="11" FontWeight="Medium" Margin="6,0,0,0" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
 
                 <!-- ===================== ABERTA: player + estante ===================== -->
@@ -367,19 +374,5 @@
             </Grid>
         </Grid>
 
-            <!-- Bolinha do microfone mudo, quando a ilha mostra outra coisa -->
-            <Button x:Name="MicBubble" Width="36" Height="36" Margin="6,8,0,0" VerticalAlignment="Top" Cursor="Hand"
-                    Focusable="False" Visibility="Collapsed" Opacity="0" ToolTip="Microfone mudo (clique para desmutar)"
-                    AutomationProperties.Name="Desmutar microfone">
-                <Button.Template>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="Black" CornerRadius="18">
-                            <Path Data="{StaticResource IconMicOff}" Stroke="#FF6961" StrokeThickness="2" Width="15" Height="15" Stretch="Uniform"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Button.Template>
-            </Button>
-        </StackPanel>
     </Grid>
 </Window>

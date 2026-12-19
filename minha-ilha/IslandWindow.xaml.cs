@@ -19,13 +19,15 @@ public partial class IslandWindow : Window, IDisposable
     private enum Mode { Idle, Music, Muted, Alert, PrintToast, OutputToast, Expanded, AlertExpanded }
 
     // Tamanhos (em pixels independentes de escala). Os que dependem do texto são medidos na hora.
-    private static readonly Size IdleSize = new(96, 34);
-    private static readonly Size MusicSize = new(84, 36);
-    private static readonly Size PrintToastSize = new(196, 44);
+    // Minimizada: entalhe fino de 20 px colado no topo.
+    private static readonly Size IdleSize = new(84, 20);
+    private static readonly Size MusicSize = new(64, 20);
+    private static readonly Size MusicMutedSize = new(90, 20);
+    private const double PrintToastHeight = 36;
     // Aberta: 480 x 140 (antes 612 x 232). Textos continuam com 11 px ou mais.
     private static readonly Size ExpandedSize = new(480, 140);
     private static readonly Size AlertExpandedSize = new(480, 168);
-    private const double CompactHeight = 36;
+    private const double CompactHeight = 20;
     private const double AlertTrackWidth = 448 - 140 - 44;
 
     private static readonly Geometry PauseGeometry = Geometry.Parse("M7,5 H11 V19 H7 Z M13,5 H17 V19 H13 Z");
@@ -48,7 +50,7 @@ public partial class IslandWindow : Window, IDisposable
     private readonly AudioService _audio;
     private readonly SystemMonitor _monitor = new();
     private readonly ShelfService _shelf = new();
-    private readonly DispatcherTimer _openTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private readonly DispatcherTimer _openTimer = new() { Interval = TimeSpan.FromMilliseconds(250) }; // colada no topo: um pouco mais de espera evita abrir sem querer
     private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly DispatcherTimer _printToastTimer = new() { Interval = TimeSpan.FromSeconds(4) };
     private readonly DispatcherTimer _outputToastTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
@@ -117,7 +119,6 @@ public partial class IslandWindow : Window, IDisposable
         VolumeTrack.MouseMove += (_, e) => { if (VolumeTrack.IsMouseCaptured) SetVolumeFromMouse(e); };
         VolumeTrack.MouseLeftButtonUp += (_, e) => { VolumeTrack.ReleaseMouseCapture(); e.Handled = true; };
         VolumeTrack.SizeChanged += (_, _) => OnVolumeChanged();
-        MicBubble.Click += (_, _) => _audio.ToggleMic();
         TaskManagerButton.Click += (_, _) => OpenTaskManager();
         SilenceButton.Click += (_, _) => { _monitor.Silence(TimeSpan.FromMinutes(30)); Render(); };
 
@@ -481,14 +482,17 @@ public partial class IslandWindow : Window, IDisposable
             VolumeRow.Visibility = Visibility.Collapsed;
             ProgressRow.Visibility = s.HasSession ? Visibility.Visible : Visibility.Hidden;
         }
-        SetBubble(_audio.MicMuted && target is Mode.Music or Mode.Alert);
+        // Microfone mudo junto de outra coisa: ícone vermelho dentro do próprio entalhe.
+        var micInline = _audio.MicMuted ? Visibility.Visible : Visibility.Collapsed;
+        MusicMicIcon.Visibility = micInline;
+        AlertMicIcon.Visibility = micInline;
 
         var size = target switch
         {
-            Mode.Music => MusicSize,
+            Mode.Music => _audio.MicMuted ? MusicMutedSize : MusicSize,
             Mode.Muted => new Size(Measure(MutedCompact), CompactHeight),
             Mode.Alert => new Size(Measure(AlertCompact), CompactHeight),
-            Mode.PrintToast => PrintToastSize,
+            Mode.PrintToast => new Size(Measure(Toast), PrintToastHeight),
             Mode.OutputToast => new Size(Measure(OutputToast), 40),
             Mode.Expanded => ExpandedSize,
             Mode.AlertExpanded => AlertExpandedSize,
@@ -524,12 +528,6 @@ public partial class IslandWindow : Window, IDisposable
         return Math.Ceiling(width);
     }
 
-    private void SetBubble(bool show)
-    {
-        if (show == (MicBubble.Visibility == Visibility.Visible && MicBubble.Opacity > 0)) return;
-        Fade(MicBubble, show);
-    }
-
     private static IEasingFunction Spring() => new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
 
     private static void Animate(UIElement element, DependencyProperty property, double to, int ms, IEasingFunction? ease = null, int delay = 0)
@@ -557,15 +555,42 @@ public partial class IslandWindow : Window, IDisposable
         element.BeginAnimation(OpacityProperty, anim, HandoffBehavior.SnapshotAndReplace);
     }
 
-    /// <summary>Arredonda os cantos conforme o tamanho atual (pílula pequena ou painel aberto).</summary>
+    /// <summary>
+    /// Desenha o entalhe no tamanho atual: topo reto colado na tela, cantos de baixo arredondados
+    /// e dois "ombros" curvos que se fundem à borda de cima. Os ombros crescem junto com a ilha.
+    /// </summary>
     private void UpdateShape()
     {
         var w = Island.ActualWidth;
         var h = Island.ActualHeight;
         if (w <= 0 || h <= 0) return;
-        var r = Math.Min(h / 2, 26);
-        BlackBody.CornerRadius = new CornerRadius(r);
-        ContentHost.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+        var bottom = Math.Min(h / 2, 26);              // raio dos cantos de baixo
+        var shoulder = Math.Clamp(h * 0.3, 6, 12);     // raio dos ombros (6 px minimizada, 12 px aberta)
+        shoulder = Math.Min(shoulder, Math.Max(0, h - bottom));
+
+        BlackBody.Data = NotchGeometry(w, h, bottom, shoulder);
+        ContentHost.Clip = NotchGeometry(w, h, bottom, 0);
+    }
+
+    private static Geometry NotchGeometry(double w, double h, double bottom, double shoulder)
+    {
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            c.BeginFigure(new Point(-shoulder, 0), true, true);
+            c.LineTo(new Point(w + shoulder, 0), false, false);
+            if (shoulder > 0) // ombro direito: curva da borda da tela para a lateral do entalhe
+                c.ArcTo(new Point(w, shoulder), new Size(shoulder, shoulder), 0, false, SweepDirection.Counterclockwise, false, false);
+            c.LineTo(new Point(w, h - bottom), false, false);
+            c.ArcTo(new Point(w - bottom, h), new Size(bottom, bottom), 0, false, SweepDirection.Clockwise, false, false);
+            c.LineTo(new Point(bottom, h), false, false);
+            c.ArcTo(new Point(0, h - bottom), new Size(bottom, bottom), 0, false, SweepDirection.Clockwise, false, false);
+            c.LineTo(new Point(0, shoulder), false, false);
+            if (shoulder > 0) // ombro esquerdo
+                c.ArcTo(new Point(-shoulder, 0), new Size(shoulder, shoulder), 0, false, SweepDirection.Counterclockwise, false, false);
+        }
+        g.Freeze();
+        return g;
     }
 
     /// <summary>Barrinhas de som: só se mexem enquanto a música toca e a ilha está minimizada.</summary>
