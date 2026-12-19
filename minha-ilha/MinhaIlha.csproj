@@ -19,4 +19,8 @@
     <!-- Aviso só do Windows Forms; a configuração de DPI no manifesto é a correta para WPF -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Modo do .NET que devolve memória ao Windows com mais frequência (0 = padrão, 9 = máximo) -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
 </Project>

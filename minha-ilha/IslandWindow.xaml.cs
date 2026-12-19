@@ -12,8 +12,6 @@ using MinhaIlha.Services;
 
 namespace MinhaIlha;
 
-public sealed record AlertRow(string Name, string Percent, double BarWidth, Brush Color);
-
 public partial class IslandWindow : Window, IDisposable
 {
     private enum Mode { Idle, Music, Muted, Alert, PrintToast, OutputToast, Expanded, AlertExpanded }
@@ -26,9 +24,8 @@ public partial class IslandWindow : Window, IDisposable
     private const double PrintToastHeight = 36;
     // Aberta: 480 x 140 (antes 612 x 232). Textos continuam com 11 px ou mais.
     private static readonly Size ExpandedSize = new(480, 140);
-    private static readonly Size AlertExpandedSize = new(480, 168);
+    private static readonly Size AlertExpandedSize = new(480, 124);
     private const double CompactHeight = 20;
-    private const double AlertTrackWidth = 448 - 140 - 44;
 
     private static readonly Geometry PauseGeometry = Geometry.Parse("M7,5 H11 V19 H7 Z M13,5 H17 V19 H13 Z");
     private static readonly Geometry PlayGeometry = Geometry.Parse("M8,5 V19 L19,12 Z");
@@ -43,8 +40,6 @@ public partial class IslandWindow : Window, IDisposable
     private static readonly Brush MutedButton = Frozen(Color.FromRgb(0x3A, 0x1D, 0x1C));
     private static readonly Brush White = Brushes.White;
     private static readonly Brush Red = Frozen(Color.FromRgb(0xFF, 0x69, 0x61));
-    private static readonly Brush Orange = Frozen(Color.FromRgb(0xFF, 0xB3, 0x40));
-    private static readonly Brush Gray = Frozen(Color.FromRgb(0x8E, 0x8E, 0x93));
 
     private readonly MediaService _media;
     private readonly AudioService _audio;
@@ -62,6 +57,10 @@ public partial class IslandWindow : Window, IDisposable
     private Mode? _mode;
     private Size _size;
     private bool _expanded, _pinned, _printToast, _outputToast, _barsRunning, _draggingOut;
+    // Alerta: aparece por 10 s e some sozinho (ou ao clicar em "Dispensar").
+    private readonly DispatcherTimer _alertTimer = new() { Interval = TimeSpan.FromSeconds(10) };
+    private AlertKind _alert = AlertKind.None;
+    private bool _alertShowNormal; // "Ver player e estante": mostra o painel normal sem dispensar o alerta
     private Point _dragStart;
     private ShelfItem? _pressedItem;
 
@@ -75,7 +74,13 @@ public partial class IslandWindow : Window, IDisposable
         _audio.MicChanged += OnMicChanged;
         _audio.VolumeChanged += OnVolumeChanged;
         _monitor.Updated += OnMonitorUpdated;
-        _monitor.AlertChanged += () => { UpdateAlertTexts(); Render(); };
+        _monitor.AlertRaised += OnAlertRaised;
+        _alertTimer.Tick += (_, _) =>
+        {
+            // Se você estiver com a ilha aberta no alerta, espera você sair antes de sumir.
+            if (_expanded && Island.IsMouseOver) { _alertTimer.Interval = TimeSpan.FromSeconds(2); return; }
+            ClearAlert();
+        };
 
         _bars = new[] { Bar1, Bar2, Bar3, Bar4 }.Select(b =>
         {
@@ -120,7 +125,8 @@ public partial class IslandWindow : Window, IDisposable
         VolumeTrack.MouseLeftButtonUp += (_, e) => { VolumeTrack.ReleaseMouseCapture(); e.Handled = true; };
         VolumeTrack.SizeChanged += (_, _) => OnVolumeChanged();
         TaskManagerButton.Click += (_, _) => OpenTaskManager();
-        SilenceButton.Click += (_, _) => { _monitor.Silence(TimeSpan.FromMinutes(30)); Render(); };
+        DismissButton.Click += (_, _) => ClearAlert();
+        ShowNormalButton.Click += (_, _) => { _alertShowNormal = true; Render(); };
 
         SourceInitialized += OnSourceInitialized;
         DpiChanged += (_, _) => PlaceAtTop();
@@ -148,7 +154,12 @@ public partial class IslandWindow : Window, IDisposable
 
         _screenshots = new ScreenshotWatcher(Dispatcher, _hwnd);
         _screenshots.FileCaptured += path => { if (_shelf.AddPrintFile(path)) ShowPrintToast(); };
-        _screenshots.ImageCaptured += image => { if (_shelf.AddPrintImage(image)) ShowPrintToast(); };
+        _screenshots.ImageCaptured += image =>
+        {
+            if (_shelf.AddPrintImage(image)) ShowPrintToast();
+            // A imagem do print (vários MB) já foi salva em arquivo: libera a memória agora, não "algum dia".
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+        };
 
         _ = _media.InitializeAsync();
     }
@@ -318,22 +329,31 @@ public partial class IslandWindow : Window, IDisposable
     private void OnMonitorUpdated()
     {
         StatsText.Text = $"CPU {_monitor.Cpu:0}% · RAM {_monitor.Ram:0}%";
-        if (_monitor.Alert == AlertKind.None) return;
-        UpdateAlertTexts();
-        Render(); // a largura do alerta minimizado pode mudar com o número
     }
 
-    private void UpdateAlertTexts()
+    private void OnAlertRaised(AlertKind kind, double value)
     {
-        var cpu = _monitor.Alert == AlertKind.Cpu;
-        var value = cpu ? _monitor.Cpu : _monitor.Ram;
-        var top = _monitor.Top;
+        var cpu = kind == AlertKind.Cpu;
         AlertCompactValue.Text = $"{(cpu ? "CPU" : "RAM")} {value:0}%";
-        AlertCompactName.Text = top.Count > 0 ? $"· {top[0].Name}" : "";
         AlertTitle.Text = $"Uso alto de {(cpu ? "CPU" : "memória")} · {value:0}%";
         AlertOther.Text = cpu ? $"RAM {_monitor.Ram:0}%" : $"CPU {_monitor.Cpu:0}%";
-        AlertList.ItemsSource = top.Select((p, i) => new AlertRow(
-            p.Name, $"{p.Percent:0}%", AlertTrackWidth * Math.Clamp(p.Percent / 100, 0, 1), i == 0 ? Orange : Gray)).ToList();
+        AlertDetail.Text = cpu
+            ? $"Passou de {SystemMonitor.CpuLimit:0}% por mais de {SystemMonitor.CpuHold.TotalSeconds:0} segundos."
+            : $"Passou de {SystemMonitor.RamLimit:0}% por mais de {SystemMonitor.RamHold.TotalSeconds:0} segundos.";
+        _alert = kind;
+        _alertShowNormal = false;
+        _alertTimer.Interval = TimeSpan.FromSeconds(10);
+        _alertTimer.Stop();
+        _alertTimer.Start();
+        Render();
+    }
+
+    private void ClearAlert()
+    {
+        _alertTimer.Stop();
+        _alert = AlertKind.None;
+        _alertShowNormal = false;
+        Render();
     }
 
     private static void OpenTaskManager()
@@ -459,13 +479,14 @@ public partial class IslandWindow : Window, IDisposable
     /// <summary>
     /// Decide o que a ilha mostra. Prioridade quando minimizada:
     /// aviso rápido (print / saída de áudio) &gt; alerta de uso alto &gt; música &gt; microfone mudo &gt; parada.
-    /// O microfone mudo vira uma bolinha ao lado quando outra coisa ocupa a pílula.
+    /// O microfone mudo vira um ícone vermelho dentro do entalhe quando outra coisa ocupa o espaço.
     /// </summary>
     private void Render()
     {
         var s = _media.Current;
-        var alert = _monitor.Alert != AlertKind.None;
-        var target = _expanded ? (alert ? Mode.AlertExpanded : Mode.Expanded)
+        if (!_expanded) _alertShowNormal = false;
+        var alert = _alert != AlertKind.None;
+        var target = _expanded ? (alert && !_alertShowNormal ? Mode.AlertExpanded : Mode.Expanded)
             : _printToast ? Mode.PrintToast
             : _outputToast ? Mode.OutputToast
             : alert ? Mode.Alert
@@ -652,5 +673,6 @@ public partial class IslandWindow : Window, IDisposable
         _screenshots?.Dispose();
         _audio.Dispose();
         _monitor.Dispose();
+        _alertTimer.Stop();
     }
 }

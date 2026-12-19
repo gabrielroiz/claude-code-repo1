@@ -139,7 +139,6 @@
                             Margin="12,0,12,0" Opacity="0" Visibility="Collapsed">
                     <Path Data="{StaticResource IconWarn}" Stroke="#FFB340" StrokeThickness="2.4" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
                     <TextBlock x:Name="AlertCompactValue" Foreground="#FFB340" FontSize="11" FontWeight="SemiBold" Margin="5,0,0,0" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="AlertCompactName" Foreground="#C7C7CC" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
                     <Path x:Name="AlertMicIcon" Data="{StaticResource IconMicOff}" Stroke="#FF6961" StrokeThickness="2.4" Width="11" Height="11"
                           Stretch="Uniform" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                 </StackPanel>
@@ -347,29 +346,25 @@
                         <TextBlock x:Name="AlertOther" DockPanel.Dock="Right" Foreground="#AEAEB2" FontSize="11" VerticalAlignment="Center"/>
                         <TextBlock x:Name="AlertTitle" Margin="8,0,0,0" Foreground="#FFB340" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <ItemsControl x:Name="AlertList" Grid.Row="1" Margin="0,10,0,0">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="0,0,0,7">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="140"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="44"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
-                                    <Grid Grid.Column="1" Height="5" VerticalAlignment="Center">
-                                        <Border Background="#2C2C2E" CornerRadius="2.5"/>
-                                        <Border Background="{Binding Color}" CornerRadius="2.5" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
-                                    </Grid>
-                                    <TextBlock Grid.Column="2" Text="{Binding Percent}" Foreground="White" FontSize="12" TextAlignment="Right"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0">
-                        <Button x:Name="TaskManagerButton" Style="{StaticResource Chip}" Background="White" Foreground="Black" Content="Abrir Gerenciador de Tarefas"/>
-                        <Button x:Name="SilenceButton" Style="{StaticResource Chip}" Margin="6,0,0,0" Content="Silenciar por 30 min"/>
-                    </StackPanel>
+                    <TextBlock x:Name="AlertDetail" Grid.Row="1" Margin="25,4,0,0" Foreground="#AEAEB2" FontSize="12"/>
+                    <DockPanel Grid.Row="2" Margin="0,14,0,0" LastChildFill="False">
+                        <Button x:Name="TaskManagerButton" DockPanel.Dock="Left" Style="{StaticResource Chip}" Background="White" Foreground="Black" Content="Abrir Gerenciador de Tarefas"/>
+                        <Button x:Name="DismissButton" DockPanel.Dock="Left" Style="{StaticResource Chip}" Margin="6,0,0,0" Content="Dispensar"/>
+                        <!-- Atalho para o painel normal, sem dispensar o alerta -->
+                        <Button x:Name="ShowNormalButton" DockPanel.Dock="Right" Cursor="Hand" Focusable="False" VerticalAlignment="Center"
+                                AutomationProperties.Name="Ver player e estante">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <TextBlock x:Name="Label" Text="Ver player e estante ›" Foreground="#AEAEB2" FontSize="12" Background="Transparent" Padding="4,6"/>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Label" Property="Foreground" Value="White"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </DockPanel>
                 </Grid>
             </Grid>
         </Grid>

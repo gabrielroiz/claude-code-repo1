@@ -23,8 +23,9 @@ e se abre quando você passa o mouse.
   mostrando outra coisa (música ou alerta). Obs.: Discord/Teams/Meet não ficam sabendo do mudo
   do Windows, então o botão deles continua parecendo "ligado".
 - **Alerta de uso alto:** CPU acima de 90% por 10 segundos, ou memória acima de 95% por 30 segundos,
-  mostra "⚠ CPU 94% · Programa". Passe o mouse para ver os 3 programas que mais pesam, abrir o
-  Gerenciador de Tarefas ou silenciar o alerta por 30 minutos. O uso atual aparece no canto do painel aberto.
+  mostra "⚠ CPU 94%" no entalhe por 10 segundos e some. Passe o mouse para abrir o Gerenciador de Tarefas,
+  dispensar o alerta ou ir para o player e a estante. Um novo alerta do mesmo tipo só aparece depois que o
+  uso baixar e subir de novo. O uso atual aparece no canto do painel aberto, ao lado de "ESTANTE".
 - Some por completo em tela cheia (jogos, filmes, vídeo em tela cheia) e volta ao sair.
 - Ícone perto do relógio (botão direito): **Iniciar com o Windows** e **Sair**.
 
