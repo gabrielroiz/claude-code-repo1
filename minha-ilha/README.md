@@ -19,8 +19,8 @@ e se abre quando você passa o mouse.
 - **Saída de áudio:** no painel aberto, clique no ícone 🎧 (o nome aparece ao passar o mouse) e escolha outra.
   Quando a saída muda (pela ilha ou ao conectar um fone), aparece um aviso rápido com o nome dela.
 - **Microfone:** um clique no ícone 🎤 muta/desmuta o microfone no Windows (vale para todos os programas).
-  Enquanto estiver mudo, a pílula mostra "Mudo" em vermelho, ou uma bolinha vermelha ao lado se estiver
-  mostrando outra coisa. Clicar na bolinha desmuta. Obs.: Discord/Teams/Meet não ficam sabendo do mudo
+  Enquanto estiver mudo, o entalhe mostra "Mudo" em vermelho, ou um ícone vermelho dentro dele se estiver
+  mostrando outra coisa (música ou alerta). Obs.: Discord/Teams/Meet não ficam sabendo do mudo
   do Windows, então o botão deles continua parecendo "ligado".
 - **Alerta de uso alto:** CPU acima de 90% por 10 segundos, ou memória acima de 95% por 30 segundos,
   mostra "⚠ CPU 94% · Programa". Passe o mouse para ver os 3 programas que mais pesam, abrir o
